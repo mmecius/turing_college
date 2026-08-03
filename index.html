@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EDA Dashboard — Turing College</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:      #0f172a;
+      --surface: #1e293b;
+      --surface2:#263348;
+      --border:  #334155;
+      --text:    #e2e8f0;
+      --muted:   #94a3b8;
+      --blue:    #3b82f6;
+      --green:   #10b981;
+      --amber:   #f59e0b;
+      --red:     #ef4444;
+      --purple:  #8b5cf6;
+      --sky:     #0ea5e9;
+      --orange:  #f97316;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* ── Header ───────────────────────────────────────── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1.5rem 2rem;
+    }
+    .header-inner { max-width: 1200px; margin: 0 auto; }
+    header h1     { font-size: 1.75rem; font-weight: 700; }
+    header p      { color: var(--muted); font-size: 0.875rem; margin-top: 0.25rem; }
+
+    /* ── Nav ──────────────────────────────────────────── */
+    nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 2rem; }
+    .nav-inner { max-width: 1200px; margin: 0 auto; display: flex; }
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.9rem;
+      padding: 0.875rem 1.25rem;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab-btn:hover  { color: var(--text); }
+    .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); font-weight: 600; }
+
+    /* ── Main ─────────────────────────────────────────── */
+    main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+    .pane        { display: none; }
+    .pane.active { display: block; }
+
+    /* ── Stat cards ───────────────────────────────────── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+    }
+    .stat-card .lbl {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .stat-card .val { font-size: 1.75rem; font-weight: 700; margin-top: 0.25rem; }
+
+    /* ── Chart grid ───────────────────────────────────── */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+      gap: 1.5rem;
+    }
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+      min-height: 320px;
+    }
+    .chart-card.span2 { grid-column: 1 / -1; min-height: 260px; }
+    .chart-card h3 {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 1rem;
+    }
+
+    /* ── States ───────────────────────────────────────── */
+    .center { text-align: center; padding: 4rem 2rem; }
+    .center p { color: var(--muted); margin-bottom: 1.5rem; font-size: 0.9rem; line-height: 1.8; }
+
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      margin: 3rem auto 1rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .prog-msg { text-align: center; color: var(--muted); font-size: 0.875rem; }
+
+    .btn {
+      background: var(--blue);
+      border: none;
+      border-radius: 0.5rem;
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 0.75rem 1.75rem;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.85; }
+
+    .error-msg { color: var(--red); text-align: center; padding: 2rem; font-size: 0.9rem; }
+
+    /* ── Insights ─────────────────────────────────────── */
+    .insights {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+      margin-top: 1.5rem;
+    }
+    .insights h3 {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--amber);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.75rem;
+    }
+    .insights ul { list-style: none; }
+    .insights li {
+      color: var(--muted);
+      font-size: 0.875rem;
+      padding: 0.3rem 0 0.3rem 1.25rem;
+      position: relative;
+    }
+    .insights li::before { content: '→'; position: absolute; left: 0; color: var(--blue); }
+
+    /* ── Footer ───────────────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 2rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+      border-top: 1px solid var(--border);
+      margin-top: 3rem;
+    }
+    footer a { color: var(--blue); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* ── Responsive ───────────────────────────────────── */
+    @media (max-width: 600px) {
+      main, header, nav { padding-left: 1rem; padding-right: 1rem; }
+      .chart-grid { grid-template-columns: 1fr; }
+      header h1 { font-size: 1.35rem; }
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <h1>📊 Exploratory Data Analysis</h1>
+    <p>Module 1 · Data Science Fundamentals · Tomas Mecius · Turing College</p>
+  </div>
+</header>
+
+<nav>
+  <div class="nav-inner">
+    <button class="tab-btn active" data-pane="nba">🏀 NBA Analysis</button>
+    <button class="tab-btn"        data-pane="births">👶 US Births</button>
+  </div>
+</nav>
+
+<main>
+
+  <!-- ── NBA pane ──────────────────────────────────────── -->
+  <div id="nba" class="pane active">
+
+    <div id="nba-prompt" class="center">
+      <p>NBA historical game data (1946–2015) from FiveThirtyEight.<br>
+         ~17 MB download — all parsing happens in your browser, nothing leaves your device.</p>
+      <button class="btn" id="btn-load-nba">Load NBA Data</button>
+    </div>
+
+    <div id="nba-loading" class="hidden">
+      <div class="spinner"></div>
+      <p class="prog-msg" id="nba-prog">Connecting…</p>
+    </div>
+
+    <p id="nba-error" class="error-msg hidden"></p>
+
+    <div id="nba-charts" class="hidden">
+      <div class="stats-row" id="nba-stats"></div>
+      <div class="chart-grid">
+        <div class="chart-card">
+          <h3>Top 10 Scoring Franchises — Avg pts / game</h3>
+          <canvas id="c-top10" role="img" aria-label="Top 10 scoring NBA franchises"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>Bottom 10 Scoring Franchises — Avg pts / game</h3>
+          <canvas id="c-bot10" role="img" aria-label="Bottom 10 scoring NBA franchises"></canvas>
+        </div>
+        <div class="chart-card span2">
+          <h3>All Franchises — Avg pts / game (sorted ascending)</h3>
+          <canvas id="c-allteams" role="img" aria-label="All NBA franchises average points per game"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>Franchise Score Distribution</h3>
+          <canvas id="c-hist" role="img" aria-label="Distribution of franchise average scores"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>LA Lakers — Win Equivalent by Season</h3>
+          <canvas id="c-lal" role="img" aria-label="LA Lakers win equivalent by season"></canvas>
+        </div>
+      </div>
+      <div class="insights">
+        <h3>💡 Key Insights</h3>
+        <ul>
+          <li>Most modern NBA franchises average between 100–110 points per game.</li>
+          <li>The earliest teams (1940s–60s) scored far fewer — different rules, slower pace, no shot clock.</li>
+          <li>Score distribution is bimodal: a cluster of old low-scoring teams and modern teams near 100+.</li>
+          <li>LA Lakers show periodic dominance roughly every 10–20 years, with peaks in the 1980s and 2000s.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Births pane ───────────────────────────────────── -->
+  <div id="births" class="pane">
+
+    <div id="births-loading">
+      <div class="spinner"></div>
+      <p class="prog-msg">Loading US Births data…</p>
+    </div>
+
+    <p id="births-error" class="error-msg hidden"></p>
+
+    <div id="births-charts" class="hidden">
+      <div class="stats-row" id="births-stats"></div>
+      <div class="chart-grid">
+        <div class="chart-card">
+          <h3>Avg Daily Births by Month</h3>
+          <canvas id="c-b-month" role="img" aria-label="Average daily births by month"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>Avg Daily Births by Day of Week</h3>
+          <canvas id="c-b-dow" role="img" aria-label="Average daily births by day of week"></canvas>
+        </div>
+        <div class="chart-card span2">
+          <h3>Avg Daily Births by Year — 2000 to 2014</h3>
+          <canvas id="c-b-year" role="img" aria-label="Average daily births by year 2000 to 2014"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>Birth Variability by Month (Std Dev)</h3>
+          <canvas id="c-b-std" role="img" aria-label="Standard deviation of daily births by month"></canvas>
+        </div>
+      </div>
+      <div class="insights">
+        <h3>💡 Key Insights</h3>
+        <ul>
+          <li>Births peak in late summer (Jul–Sep) — winter conception patterns follow seasonal trends.</li>
+          <li>Weekdays see significantly more births than weekends — scheduled C-sections and inductions are the key driver.</li>
+          <li>Daily births rose through 2006–07 then fell post-2008, coinciding with the financial crisis.</li>
+          <li>December shows the highest variability — holiday scheduling creates unpredictable day-to-day patterns.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Data from <a href="https://github.com/fivethirtyeight/data" target="_blank" rel="noopener">FiveThirtyEight</a>.
+  All processing is client-side — no data leaves your browser.
+</footer>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   CSV parsing
+═══════════════════════════════════════════════════════════ */
+
+function parseCSVLine(line) {
+  const out = [];
+  let cur = '', inQ = false;
+  for (const ch of line) {
+    if (ch === '"')              { inQ = !inQ; }
+    else if (ch === ',' && !inQ) { out.push(cur); cur = ''; }
+    else                         { cur += ch; }
+  }
+  out.push(cur);
+  return out;
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  const headers = parseCSVLine(lines[0]).map(h => h.trim());
+  return lines.slice(1).filter(l => l.trim()).map(line => {
+    const vals = parseCSVLine(line);
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = (vals[i] ?? '').trim(); });
+    return obj;
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Aggregation helpers
+═══════════════════════════════════════════════════════════ */
+
+function groupBy(rows, key) {
+  return rows.reduce((acc, row) => {
+    const k = row[key];
+    (acc[k] = acc[k] || []).push(row);
+    return acc;
+  }, {});
+}
+
+function colNums(rows, key) {
+  return rows.map(r => parseFloat(r[key])).filter(v => !isNaN(v));
+}
+
+function mean(arr) {
+  return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+}
+
+function std(arr) {
+  if (!arr.length) return 0;
+  const m = mean(arr);
+  return Math.sqrt(mean(arr.map(x => (x - m) ** 2)));
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Chart wrapper
+═══════════════════════════════════════════════════════════ */
+
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.borderColor = '#334155';
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+Chart.defaults.font.size = 11;
+
+const _instances = {};
+
+function mkChart(id, type, labels, data, opts = {}) {
+  if (_instances[id]) _instances[id].destroy();
+  const ctx = document.getElementById(id).getContext('2d');
+  const isLine = type === 'line';
+  const col = opts.color ?? '#3b82f6';
+
+  _instances[id] = new Chart(ctx, {
+    type,
+    data: {
+      labels,
+      datasets: [{
+        label: opts.label ?? ' ',
+        data,
+        backgroundColor: isLine
+          ? (opts.fill ? col + '28' : 'transparent')
+          : (opts.colors ?? col),
+        borderColor:     isLine ? col : undefined,
+        borderWidth:     isLine ? 2 : 0,
+        fill:            isLine ? (opts.fill ?? false) : undefined,
+        tension:         0.35,
+        pointRadius:     isLine ? 2 : undefined,
+        pointHoverRadius:isLine ? 5 : undefined,
+        borderRadius:    isLine ? undefined : 3,
+      }]
+    },
+    options: {
+      responsive: true,
+      animation: { duration: 350 },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1e293b',
+          borderColor: '#334155',
+          borderWidth: 1,
+          titleColor: '#e2e8f0',
+          bodyColor: '#94a3b8',
+          padding: 10,
+          callbacks: {
+            label: c => {
+              const v = c.parsed.y ?? c.parsed.x;
+              return ` ${typeof v === 'number' ? v.toFixed(1) : v}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: {
+            color: '#94a3b8',
+            maxRotation: opts.rotate ?? 0,
+            minRotation: opts.rotate ?? 0,
+          },
+          grid: { color: 'rgba(51,65,85,0.35)' }
+        },
+        y: {
+          ticks: { color: '#94a3b8' },
+          grid: { color: 'rgba(51,65,85,0.55)' }
+        }
+      }
+    }
+  });
+}
+
+function statCards(containerId, cards) {
+  document.getElementById(containerId).innerHTML = cards.map(c => `
+    <div class="stat-card">
+      <div class="lbl">${c.label}</div>
+      <div class="val" style="color:${c.color ?? 'var(--blue)'}">${c.value}</div>
+    </div>`).join('');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Tab switching
+═══════════════════════════════════════════════════════════ */
+
+let birthsStarted = false;
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    const id = btn.dataset.pane;
+    document.getElementById(id).classList.add('active');
+    if (id === 'births' && !birthsStarted) { birthsStarted = true; loadBirths(); }
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════
+   NBA
+═══════════════════════════════════════════════════════════ */
+
+const NBA_URL =
+  'https://raw.githubusercontent.com/fivethirtyeight/data/master/nba-elo/nbaallelo.csv';
+
+document.getElementById('btn-load-nba').addEventListener('click', async () => {
+  document.getElementById('nba-prompt').classList.add('hidden');
+  document.getElementById('nba-loading').classList.remove('hidden');
+  const prog = document.getElementById('nba-prog');
+
+  try {
+    prog.textContent = 'Connecting…';
+    const res = await fetch(NBA_URL);
+    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+
+    const total = parseInt(res.headers.get('content-length') || '0', 10);
+    const reader = res.body.getReader();
+    const chunks = [];
+    let got = 0;
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      prog.textContent = total
+        ? `Downloading… ${Math.round(got / total * 100)}%`
+        : `Downloading… ${(got / 1048576).toFixed(1)} MB`;
+    }
+
+    prog.textContent = 'Parsing…';
+    await tick();
+
+    const buf = new Uint8Array(got);
+    let off = 0;
+    for (const c of chunks) { buf.set(c, off); off += c.length; }
+    const rows = parseCSV(new TextDecoder().decode(buf));
+
+    prog.textContent = 'Building charts…';
+    await tick();
+    renderNBA(rows);
+  } catch (err) {
+    document.getElementById('nba-loading').classList.add('hidden');
+    show('nba-error', `Could not load NBA data: ${err.message}`);
+  }
+});
+
+function tick() { return new Promise(r => setTimeout(r, 0)); }
+
+function show(id, text) {
+  const el = document.getElementById(id);
+  el.classList.remove('hidden');
+  if (text !== undefined) el.textContent = text;
+}
+
+function renderNBA(rows) {
+  const gameIds = new Set(rows.map(r => r.game_id));
+  const yearNums = colNums(rows, 'year_id');
+  const allPts   = colNums(rows, 'pts');
+
+  statCards('nba-stats', [
+    { label: 'Unique Games',   value: gameIds.size.toLocaleString() },
+    { label: 'Season Range',   value: `${Math.min(...yearNums)}–${Math.max(...yearNums)}`, color: 'var(--amber)' },
+    { label: 'Avg pts / Game', value: mean(allPts).toFixed(1), color: 'var(--green)' },
+    { label: 'Franchises',     value: new Set(rows.map(r => r.fran_id)).size },
+  ]);
+
+  /* per-franchise averages, ranked high→low */
+  const byTeam = groupBy(rows, 'fran_id');
+  const ranked = Object.entries(byTeam)
+    .map(([name, rs]) => ({ name, avg: mean(colNums(rs, 'pts')) }))
+    .sort((a, b) => b.avg - a.avg);
+
+  const top10 = ranked.slice(0, 10);
+  const bot10 = ranked.slice(-10).reverse();
+
+  mkChart('c-top10', 'bar',
+    top10.map(t => t.name),
+    top10.map(t => +t.avg.toFixed(1)),
+    { colors: '#10b981' }
+  );
+
+  mkChart('c-bot10', 'bar',
+    bot10.map(t => t.name),
+    bot10.map(t => +t.avg.toFixed(1)),
+    { colors: '#f59e0b' }
+  );
+
+  /* all teams low→high */
+  const asc = [...ranked].reverse();
+  mkChart('c-allteams', 'bar',
+    asc.map(t => t.name),
+    asc.map(t => +t.avg.toFixed(1)),
+    { colors: '#3b82f6', rotate: 45 }
+  );
+
+  /* histogram of franchise avg scores */
+  const avgs = ranked.map(t => t.avg);
+  const lo = Math.floor(Math.min(...avgs) / 10) * 10;
+  const hi = Math.ceil(Math.max(...avgs)  / 10) * 10;
+  const bins = [];
+  for (let b = lo; b <= hi - 10; b += 10) {
+    const last = b + 10 >= hi;
+    bins.push({
+      label: `${b}–${b + 10}`,
+      count: avgs.filter(a => last ? a >= b && a <= b + 10 : a >= b && a < b + 10).length
+    });
+  }
+  mkChart('c-hist', 'bar',
+    bins.map(b => b.label),
+    bins.map(b => b.count),
+    { colors: '#8b5cf6' }
+  );
+
+  /* LA Lakers win equivalent per season */
+  const lalByYear = groupBy(rows.filter(r => r.team_id === 'LAL'), 'year_id');
+  const lalYears  = Object.keys(lalByYear).map(Number).sort((a, b) => a - b);
+  mkChart('c-lal', 'line',
+    lalYears,
+    lalYears.map(y => +mean(colNums(lalByYear[String(y)], 'win_equiv')).toFixed(1)),
+    { color: '#f59e0b', fill: true }
+  );
+
+  document.getElementById('nba-loading').classList.add('hidden');
+  show('nba-charts');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   US Births
+═══════════════════════════════════════════════════════════ */
+
+const BIRTHS_URL =
+  'https://raw.githubusercontent.com/fivethirtyeight/data/master/births/US_births_2000-2014_SSA.csv';
+
+/* dataset encoding: day_of_week 1=Mon … 6=Sat, 7=Sun */
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYS   = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+async function loadBirths() {
+  try {
+    const res = await fetch(BIRTHS_URL);
+    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    renderBirths(parseCSV(await res.text()));
+  } catch (err) {
+    document.getElementById('births-loading').classList.add('hidden');
+    show('births-error', `Could not load births data: ${err.message}`);
+  }
+}
+
+function renderBirths(rows) {
+  const total = rows.reduce((s, r) => s + (parseInt(r.births, 10) || 0), 0);
+  const years = [...new Set(rows.map(r => r.year))].sort();
+
+  statCards('births-stats', [
+    { label: 'Total Births',     value: (total / 1e6).toFixed(2) + 'M' },
+    { label: 'Year Range',       value: `${years[0]}–${years[years.length - 1]}`, color: 'var(--amber)' },
+    { label: 'Avg Daily Births', value: Math.round(total / rows.length).toLocaleString(), color: 'var(--green)' },
+    { label: 'Data Points',      value: rows.length.toLocaleString() },
+  ]);
+
+  const byMonth = groupBy(rows, 'month');
+  const monthNums = Object.keys(byMonth).map(Number).sort((a, b) => a - b);
+
+  mkChart('c-b-month', 'bar',
+    monthNums.map(m => MONTHS[m - 1]),
+    monthNums.map(m => Math.round(mean(colNums(byMonth[String(m)], 'births')))),
+    { colors: '#0ea5e9' }
+  );
+
+  const byDow = groupBy(rows, 'day_of_week');
+  const dowNums = Object.keys(byDow).map(Number).sort((a, b) => a - b);
+  mkChart('c-b-dow', 'bar',
+    dowNums.map(d => DAYS[d - 1]),
+    dowNums.map(d => Math.round(mean(colNums(byDow[String(d)], 'births')))),
+    { colors: dowNums.map(d => d >= 6 ? '#f59e0b' : '#3b82f6') }
+  );
+
+  const byYear = groupBy(rows, 'year');
+  const sortedYears = Object.keys(byYear).sort();
+  mkChart('c-b-year', 'line',
+    sortedYears,
+    sortedYears.map(y => Math.round(mean(colNums(byYear[y], 'births')))),
+    { color: '#10b981', fill: true }
+  );
+
+  mkChart('c-b-std', 'bar',
+    monthNums.map(m => MONTHS[m - 1]),
+    monthNums.map(m => Math.round(std(colNums(byMonth[String(m)], 'births')))),
+    { colors: '#f97316' }
+  );
+
+  document.getElementById('births-loading').classList.add('hidden');
+  show('births-charts');
+}
+</script>
+</body>
+</html>
